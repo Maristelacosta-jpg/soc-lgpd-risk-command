@@ -1,4 +1,3 @@
-
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -52,7 +51,8 @@ def gerar_dados():
         categories=ordem_dias,
         ordered=True,
     )
-    df["Mes"] = df["Data"].dt.to_period("M").astype(str)
+    # Timestamp do início do mês evita erro de JSON com Period no Plotly
+    df["Mes"] = df["Data"].dt.to_period("M").dt.to_timestamp()
 
     pesos = {"Baixa": 25, "Média": 50, "Alta": 78, "Crítica": 96}
     df["Score_Risco"] = (df["Severidade"].map(pesos) + rng.integers(-6, 5, size=n)).clip(5, 100)
@@ -61,10 +61,17 @@ def gerar_dados():
 
 df = gerar_dados()
 
-# Filtros na barra lateral
 st.sidebar.header("🎛️ Filtros")
-areas_sel = st.sidebar.multiselect("Área / Domínio", sorted(df["Area"].unique()), default=sorted(df["Area"].unique()))
-sev_sel = st.sidebar.multiselect("Severidade", ["Baixa", "Média", "Alta", "Crítica"], default=["Baixa", "Média", "Alta", "Crítica"])
+areas_sel = st.sidebar.multiselect(
+    "Área / Domínio",
+    sorted(df["Area"].unique()),
+    default=sorted(df["Area"].unique()),
+)
+sev_sel = st.sidebar.multiselect(
+    "Severidade",
+    ["Baixa", "Média", "Alta", "Crítica"],
+    default=["Baixa", "Média", "Alta", "Crítica"],
+)
 
 df_f = df[df["Area"].isin(areas_sel) & df["Severidade"].isin(sev_sel)]
 
@@ -72,7 +79,7 @@ st.title("🛡️ RBVM & LGPD Risk Command")
 st.caption("Visão executiva de vulnerabilidades, exposição a risco, tempo de remediação e concentração por horário")
 
 if df_f.empty:
-    st.warning("Seleciona pelo menos uma área e uma severidade na barra lateral.")
+    st.warning("Selecione pelo menos uma área e uma severidade na barra lateral.")
     st.stop()
 
 # 1. KPIs no topo
@@ -87,7 +94,7 @@ k4.metric("Vulnerabilidades Críticas", f"{crit_pct:.1f}%", "-1,9 p.p.", delta_c
 c1, c2 = st.columns([2, 1])
 
 with c1:
-    df_mes = df_f.groupby(["Mes", "Area"], as_index=False)["Risco_Financeiro"].sum()
+    df_mes = df_f.groupby(["Mes", "Area"], as_index=False)["Risco_Financeiro"].sum().sort_values("Mes")
     fig_area = px.area(
         df_mes,
         x="Mes",
